@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⚽ Knockout Bracket Predictor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&family=Prompt:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --green-50: #E1F5EE;
+    --green-100: #9FE1CB;
+    --green-400: #1D9E75;
+    --green-600: #0F6E56;
+    --green-800: #085041;
+    --red-50: #FCEBEB;
+    --red-200: #F09595;
+    --red-800: #791F1F;
+    --amber-400: #BA7517;
+    --gray-100: #D3D1C7;
+    --gray-200: #B4B2A9;
+    --gray-600: #5F5E5A;
+  }
+
+  body {
+    font-family: 'Sarabun', sans-serif;
+    background: #0a1628;
+    color: #e8edf5;
+    min-height: 100vh;
+    padding: 0;
+    overflow-x: hidden;
+  }
+
+  .bg-pattern {
+    position: fixed; inset: 0; z-index: 0;
+    background: 
+      radial-gradient(ellipse at 20% 20%, rgba(29,158,117,0.12) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, rgba(24,95,165,0.12) 0%, transparent 50%),
+      #0a1628;
+  }
+
+  .container { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+
+  header { text-align: center; margin-bottom: 2rem; }
+  header h1 {
+    font-family: 'Prompt', sans-serif;
+    font-size: clamp(22px, 5vw, 36px);
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: -0.5px;
+    margin-bottom: 6px;
+  }
+  header h1 span { color: #1D9E75; }
+  header p { font-size: 14px; color: #7a8fa6; }
+
+  .score-bar {
+    display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 2rem;
+  }
+  .score-card {
+    background: rgba(255,255,255,0.05);
+    border: 0.5px solid rgba(255,255,255,0.1);
+    border-radius: 12px;
+    padding: 12px 24px;
+    text-align: center;
+    min-width: 100px;
+  }
+  .score-label { font-size: 11px; color: #7a8fa6; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 4px; }
+  .score-value { font-size: 28px; font-weight: 700; font-family: 'Prompt', sans-serif; color: #fff; }
+  .score-value.highlight { color: #1D9E75; }
+
+  .bracket-scroll { overflow-x: auto; padding-bottom: 1rem; -webkit-overflow-scrolling: touch; }
+  .bracket {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    min-width: 720px;
+  }
+
+  .round-col { display: flex; flex-direction: column; flex: 1; min-width: 130px; }
+  .round-header {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: #7a8fa6;
+    padding: 8px 4px 10px;
+    border-bottom: 0.5px solid rgba(255,255,255,0.08);
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .round-header .pts { font-size: 10px; color: #1D9E75; margin-top: 2px; }
+
+  .round-slots {
+    display: flex; flex-direction: column;
+    justify-content: space-around;
+    flex: 1; gap: 8px; padding: 0 6px;
+  }
+
+  .match-block {
+    border: 0.5px solid rgba(255,255,255,0.1);
+    border-radius: 10px;
+    overflow: hidden;
+    background: rgba(255,255,255,0.04);
+    transition: border-color 0.2s;
+  }
+  .match-block:hover { border-color: rgba(29,158,117,0.4); }
+
+  .team-slot {
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 8px;
+    transition: background 0.15s;
+    cursor: text;
+  }
+  .team-slot:first-child { border-bottom: 0.5px solid rgba(255,255,255,0.07); }
+  .team-slot:hover { background: rgba(255,255,255,0.05); }
+  .team-slot.correct { background: rgba(29,158,117,0.18); border-left: 3px solid #1D9E75; }
+  .team-slot.wrong { background: rgba(226,75,74,0.15); border-left: 3px solid #E24B4A; }
+
+  .team-icon { font-size: 13px; flex-shrink: 0; width: 16px; text-align: center; }
+  .team-input {
+    border: none; background: transparent;
+    font-size: 12px; color: #e8edf5;
+    width: 100%; font-family: 'Sarabun', sans-serif;
+    outline: none; min-width: 0;
+  }
+  .team-input::placeholder { color: #3d5066; }
+  .team-input:disabled { cursor: default; }
+
+  .pts-badge {
+    font-size: 10px; font-weight: 600; padding: 2px 5px;
+    border-radius: 8px; flex-shrink: 0; display: none;
+  }
+  .pts-correct { background: rgba(29,158,117,0.3); color: #9FE1CB; }
+  .pts-wrong { background: rgba(226,75,74,0.25); color: #F7C1C1; }
+
+  .conn { width: 14px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .conn-line { width: 100%; height: 0.5px; background: rgba(255,255,255,0.08); }
+
+  .winner-col {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 0 6px; flex: 1; min-width: 130px;
+  }
+  .winner-block {
+    border: 1.5px solid #1D9E75;
+    border-radius: 14px;
+    padding: 14px 10px;
+    text-align: center;
+    background: rgba(29,158,117,0.1);
+    width: 100%;
+  }
+  .winner-label {
+    font-size: 10px; color: #1D9E75; font-weight: 600;
+    letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 6px;
+  }
+  .winner-trophy { font-size: 22px; margin-bottom: 4px; }
+  .winner-input {
+    font-size: 13px; font-weight: 600; color: #9FE1CB;
+    border: none; background: transparent;
+    text-align: center; width: 100%;
+    font-family: 'Sarabun', sans-serif; outline: none;
+  }
+  .winner-input::placeholder { color: #1D9E75; font-weight: 400; }
+
+  .actions { display: flex; gap: 10px; justify-content: center; margin-top: 2rem; flex-wrap: wrap; }
+  .btn {
+    padding: 10px 22px; border-radius: 10px;
+    border: 0.5px solid rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.07);
+    font-size: 13px; font-weight: 500; color: #e8edf5;
+    cursor: pointer; font-family: 'Sarabun', sans-serif;
+    transition: all 0.15s; letter-spacing: 0.01em;
+  }
+  .btn:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.25); }
+  .btn-green {
+    background: #1D9E75; color: #fff; border-color: #1D9E75;
+  }
+  .btn-green:hover { background: #0F6E56; border-color: #0F6E56; }
+  .btn-admin { border-color: #BA7517; color: #EF9F27; }
+  .btn-admin:hover { background: rgba(186,117,23,0.15); }
+  .btn-admin.active { background: rgba(186,117,23,0.2); border-color: #EF9F27; }
+
+  .hint {
+    text-align: center; font-size: 13px; color: #7a8fa6;
+    margin-top: 14px; line-height: 1.6;
+  }
+  .hint.success { color: #1D9E75; }
+  .hint.warn { color: #EF9F27; }
+
+  .legend {
+    display: flex; gap: 16px; justify-content: center;
+    flex-wrap: wrap; margin-top: 2rem; margin-bottom: 0.5rem;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #7a8fa6; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+  @media (max-width: 600px) {
+    .container { padding: 1rem 0.75rem 3rem; }
+    .score-card { padding: 10px 16px; min-width: 80px; }
+    .score-value { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="bg-pattern"></div>
+<div class="container">
+  <header>
+    <h1>⚽ Knockout <span>Bracket</span> Predictor</h1>
+    <p>ทายชื่อทีมที่จะผ่านเข้ารอบ — สะสมคะแนนทุก bracket ที่ทายถูก</p>
+  </header>
+
+  <div class="score-bar">
+    <div class="score-card">
+      <div class="score-label">คะแนนรวม</div>
+      <div class="score-value highlight" id="total-score">0</div>
+    </div>
+    <div class="score-card">
+      <div class="score-label">ทายถูก</div>
+      <div class="score-value" id="correct-count">0</div>
+    </div>
+    <div class="score-card">
+      <div class="score-label">ทายผิด</div>
+      <div class="score-value" id="wrong-count">0</div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#1D9E75"></div> ทายถูก</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#E24B4A"></div> ทายผิด</div>
+    <div class="legend-item">
+      <div style="font-size:11px;background:rgba(255,255,255,0.08);padding:2px 8px;border-radius:8px;color:#9FE1CB">รอบ 2 +1 · รอบ 8 ทีม +2 · รอบ 4 ทีม +3 · รอบชิงชนะเลิศ +4 · แชมป์ +5</div>
+    </div>
+  </div>
+
+  <div style="height:1rem"></div>
+  <div class="bracket-scroll">
+    <div class="bracket" id="bracket"></div>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-admin" id="btn-admin">🔑 Admin — ตั้งคำตอบ</button>
+    <button class="btn btn-green" id="btn-check">✅ ตรวจคะแนน</button>
+    <button class="btn" id="btn-reset">🔄 รีเซ็ต</button>
+  </div>
+  <p class="hint" id="hint">กรอกชื่อทีมที่คาดว่าจะผ่านในแต่ละช่อง แล้วกด "ตรวจคะแนน"</p>
+</div>
+
+<script>
+const ROUNDS = [
+  { name: "รอบ 2", pts: 1, matches: 8 },
+  { name: "รอบ 8 ทีม", pts: 2, matches: 4 },
+  { name: "รอบ 4 ทีม", pts: 3, matches: 2 },
+  { name: "รอบชิงชนะเลิศ", pts: 4, matches: 1 },
+];
+
+let mode = "predict";
+let answers = {};
+let predictions = {};
+
+function gk(r, m, t) { return "r"+r+"_m"+m+"_t"+t; }
+
+function buildBracket() {
+  const bracket = document.getElementById("bracket");
+  bracket.innerHTML = "";
+
+  ROUNDS.forEach((round, ri) => {
+    if (ri > 0) {
+      const conn = document.createElement("div");
+      conn.className = "conn";
+      conn.innerHTML = '<div class="conn-line"></div>';
+      bracket.appendChild(conn);
+    }
+
+    const col = document.createElement("div");
+    col.className = "round-col";
+    col.innerHTML = `<div class="round-header">${round.name}<div class="pts">+${round.pts} คะแนน</div></div>`;
+
+    const slots = document.createElement("div");
+    slots.className = "round-slots";
+
+    for (let mi = 0; mi < round.matches; mi++) {
+      const block = document.createElement("div");
+      block.className = "match-block";
+
+      [0,1].forEach(ti => {
+        const key = gk(ri, mi, ti);
+        const slot = document.createElement("div");
+        slot.className = "team-slot";
+        slot.id = "slot_"+key;
+
+        const icon = document.createElement("span");
+        icon.className = "team-icon";
+        icon.id = "icon_"+key;
+        icon.textContent = "○";
+
+        const inp = document.createElement("input");
+        inp.className = "team-input";
+        inp.placeholder = mode === "answer" ? "ใส่ทีมที่ถูก..." : "ชื่อทีม...";
+        inp.id = "inp_"+key;
+        inp.value = mode === "answer" ? (answers[key]||"") : (predictions[key]||"");
+        inp.addEventListener("input", e => {
+          if (mode === "answer") answers[key] = e.target.value.trim();
+          else predictions[key] = e.target.value.trim();
+        });
+
+        const badge = document.createElement("span");
+        badge.className = "pts-badge";
+        badge.id = "badge_"+key;
+
+        slot.appendChild(icon);
+        slot.appendChild(inp);
+        slot.appendChild(badge);
+        block.appendChild(slot);
+      });
+
+      slots.appendChild(block);
+    }
+
+    col.appendChild(slots);
+    bracket.appendChild(col);
+  });
+
+  const conn2 = document.createElement("div");
+  conn2.className = "conn";
+  conn2.innerHTML = '<div class="conn-line"></div>';
+  bracket.appendChild(conn2);
+
+  const wcol = document.createElement("div");
+  wcol.className = "winner-col";
+  wcol.innerHTML = `
+    <div class="winner-block" id="winner-block">
+      <div class="winner-trophy">🏆</div>
+      <div class="winner-label">ทีมแชมป์</div>
+      <input class="winner-input" id="winner-inp"
+        placeholder="${mode==="answer"?"ทีมที่ชนะจริง":"ทายทีมแชมป์"}"
+        value="${mode==="answer"?(answers["winner"]||""):(predictions["winner"]||"")}">
+    </div>`;
+  bracket.appendChild(wcol);
+
+  document.getElementById("winner-inp").addEventListener("input", e => {
+    if (mode === "answer") answers["winner"] = e.target.value.trim();
+    else predictions["winner"] = e.target.value.trim();
+  });
+}
+
+function checkScores() {
+  const hasAns = Object.keys(answers).length > 0;
+  let total = 0, correct = 0, wrong = 0;
+
+  ROUNDS.forEach((round, ri) => {
+    for (let mi = 0; mi < round.matches; mi++) {
+      [0,1].forEach(ti => {
+        const key = gk(ri, mi, ti);
+        const pred = (predictions[key]||"").trim().toLowerCase();
+        const ans = (answers[key]||"").trim().toLowerCase();
+        const slot = document.getElementById("slot_"+key);
+        const badge = document.getElementById("badge_"+key);
+        const icon = document.getElementById("icon_"+key);
+
+        slot.className = "team-slot";
+        badge.style.display = "none";
+
+        if (!hasAns || !pred) return;
+
+        if (pred && ans) {
+          if (pred === ans) {
+            slot.className = "team-slot correct";
+            icon.textContent = "✅";
+            badge.className = "pts-badge pts-correct";
+            badge.textContent = "+"+round.pts;
+            badge.style.display = "";
+            total += round.pts; correct++;
+          } else {
+            slot.className = "team-slot wrong";
+            icon.textContent = "✗";
+            badge.className = "pts-badge pts-wrong";
+            badge.textContent = "0";
+            badge.style.display = "";
+            wrong++;
+          }
+        }
+      });
+    }
+  });
+
+  const wp = (predictions["winner"]||"").trim().toLowerCase();
+  const wa = (answers["winner"]||"").trim().toLowerCase();
+  const wb = document.getElementById("winner-block");
+  if (wp && wa) {
+    if (wp === wa) {
+      wb.style.borderColor = "#1D9E75";
+      total += 5; correct++;
+    } else {
+      wb.style.borderColor = "#E24B4A";
+      wrong++;
+    }
+  }
+
+  document.getElementById("total-score").textContent = total;
+  document.getElementById("correct-count").textContent = correct;
+  document.getElementById("wrong-count").textContent = wrong;
+
+  const hint = document.getElementById("hint");
+  if (!hasAns) {
+    hint.className = "hint warn";
+    hint.textContent = "⚠️ ยังไม่มีคำตอบที่ถูกต้อง — ให้ Admin กดตั้งคำตอบก่อน";
+  } else {
+    hint.className = "hint success";
+    hint.textContent = `✅ ตรวจแล้ว — ถูก ${correct} ช่อง  ผิด ${wrong} ช่อง  รวม ${total} คะแนน`;
+  }
+}
+
+document.getElementById("btn-admin").addEventListener("click", () => {
+  if (mode === "predict") {
+    mode = "answer";
+    document.getElementById("btn-admin").textContent = "💾 บันทึกคำตอบ";
+    document.getElementById("btn-admin").classList.add("active");
+    document.getElementById("hint").className = "hint warn";
+    document.getElementById("hint").textContent = "🔑 Admin Mode — กรอกชื่อทีมที่ถูกต้องจริงๆ ในแต่ละช่อง";
+    buildBracket();
+  } else {
+    mode = "predict";
+    document.getElementById("btn-admin").textContent = "🔑 Admin — ตั้งคำตอบ";
+    document.getElementById("btn-admin").classList.remove("active");
+    document.getElementById("hint").className = "hint";
+    document.getElementById("hint").textContent = "✅ บันทึกคำตอบแล้ว — ตอนนี้ผู้เล่นสามารถกด \"ตรวจคะแนน\" ได้";
+    buildBracket();
+  }
+});
+
+document.getElementById("btn-check").addEventListener("click", () => {
+  if (mode === "answer") {
+    document.getElementById("hint").className = "hint warn";
+    document.getElementById("hint").textContent = "⚠️ กรุณากด \"บันทึกคำตอบ\" ก่อนตรวจ";
+    return;
+  }
+  checkScores();
+});
+
+document.getElementById("btn-reset").addEventListener("click", () => {
+  if (!confirm("รีเซ็ตทุกอย่างใช่ไหม?")) return;
+  predictions = {}; answers = {}; mode = "predict";
+  document.getElementById("total-score").textContent = "0";
+  document.getElementById("correct-count").textContent = "0";
+  document.getElementById("wrong-count").textContent = "0";
+  document.getElementById("btn-admin").textContent = "🔑 Admin — ตั้งคำตอบ";
+  document.getElementById("btn-admin").classList.remove("active");
+  document.getElementById("hint").className = "hint";
+  document.getElementById("hint").textContent = "กรอกชื่อทีมที่คาดว่าจะผ่านในแต่ละช่อง แล้วกด \"ตรวจคะแนน\"";
+  buildBracket();
+});
+
+buildBracket();
+</script>
+</body>
+</html>
